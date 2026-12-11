@@ -41,8 +41,8 @@ stages:
       size: 13826743
     - path: src/text_classification/data_processing/split.py
       hash: md5
-      md5: 87e9374433ca66095eee68d5f9e53908
-      size: 849
+      md5: e498525d38f2df876aaf83d23fc48564
+      size: 1318
     params:
       params.yaml:
         data.processed_dir: data/processed
@@ -110,8 +110,8 @@ stages:
       size: 12068488
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: 744bd1b562104f613f205777ee1d2a8b
-      size: 1672
+      md5: 1de3a80056c8f7ab0c391e9ddb3fceee
+      size: 1332
     params:
       params.yaml:
         data.processed_dir: data/processed
