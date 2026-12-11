@@ -36,20 +36,6 @@ def csv_missing_columns(tmp_path: Path) -> Path:
     return csv_file
 
 
-@pytest.fixture()
-def csv_with_nulls(tmp_path: Path) -> Path:
-    """Create a CSV file with null values in text/label columns."""
-    csv_file = tmp_path / "with_nulls.csv"
-    df = pd.DataFrame(
-        {
-            "text": ["Valid text", None, "Another text"],
-            "label": [0, 1, None],
-        }
-    )
-    df.to_csv(csv_file, index=False)
-    return csv_file
-
-
 class TestLoadFile:
     """Tests for the load_data_csv function."""
 
