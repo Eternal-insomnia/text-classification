@@ -41,8 +41,8 @@ stages:
       size: 13826743
     - path: src/text_classification/data_processing/split.py
       hash: md5
-      md5: 2fabdbc42786b639b48d39bad525dc7c
-      size: 1267
+      md5: e498525d38f2df876aaf83d23fc48564
+      size: 1318
     params:
       params.yaml:
         data.processed_dir: data/processed
