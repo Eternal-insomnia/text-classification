@@ -64,10 +64,6 @@ python-version = "3.12"
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-addopts = [
-    "-ra",              # краткий обзор ошибок
-    "-strict-markers",  # неизвестный маркер = ошибка
-]
 markers = [
     "slow: долгие тесты (обучение, большие данные)"
 ]
