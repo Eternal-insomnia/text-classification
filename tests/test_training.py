@@ -1,4 +1,5 @@
 """Tests for training module."""
+
 from pathlib import Path
 
 import numpy as np
@@ -29,12 +30,15 @@ def simple_logreg() -> LogisticRegression:
     model = LogReg.define_logreg(c=1.0, max_iter=1000, random_state=42)
     return model
 
+
 class TestTrainModel:
     """Tests for the train_model dispatcher."""
 
-    def test_save_logreg_weight_persistence(self, synthetic_data: tuple, tmp_path: Path, simple_logreg: LogisticRegression) -> None:
+    def test_save_logreg_weight_persistence(
+        self, synthetic_data: tuple, tmp_path: Path, simple_logreg: LogisticRegression
+    ) -> None:
         """Test saving of trained weights"""
-        X_train, y_train= synthetic_data
+        X_train, y_train = synthetic_data
         LogReg.train_model(X_train, y_train, simple_logreg, model_dir=tmp_path)
         model_path = tmp_path / "logreg.joblib"
 

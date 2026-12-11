@@ -7,7 +7,6 @@ from sklearn.linear_model import LogisticRegression
 
 
 class LogReg:
-
     def define_logreg(c: float, max_iter: int, random_state: int) -> LogisticRegression:
         """Define a Logistic Regression classifier.
         Args:
@@ -23,7 +22,9 @@ class LogReg:
 
         return model
 
-    def train_model(X_train, y_train, model: LogisticRegression, model_dir: Path) -> LogisticRegression:
+    def train_model(
+        X_train, y_train, model: LogisticRegression, model_dir: Path
+    ) -> LogisticRegression:
         """Trains and returns trained LR Model."""
         logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
         logger = logging.getLogger(name=__name__)

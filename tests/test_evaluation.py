@@ -1,8 +1,10 @@
 """Tests for evaluation module."""
-from pathlib import Path
+
 import sys
+from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -55,7 +57,17 @@ class TestEvaluateModel:
         outdir.mkdir()
 
         monkeypatch.setattr(
-            sys, "argv", ["evaluation.py", "--datadir", str(datadir), "--modeldir", str(modeldir), "--out", str(outdir)]
+            sys,
+            "argv",
+            [
+                "evaluation.py",
+                "--datadir",
+                str(datadir),
+                "--modeldir",
+                str(modeldir),
+                "--out",
+                str(outdir),
+            ],
         )
         monkeypatch.chdir(workdir)
 
@@ -84,7 +96,17 @@ class TestEvaluateModel:
         outdir.mkdir()
 
         monkeypatch.setattr(
-            sys, "argv", ["evaluation.py", "--datadir", str(datadir), "--modeldir", str(modeldir), "--out", str(outdir)]
+            sys,
+            "argv",
+            [
+                "evaluation.py",
+                "--datadir",
+                str(datadir),
+                "--modeldir",
+                str(modeldir),
+                "--out",
+                str(outdir),
+            ],
         )
         monkeypatch.chdir(workdir)
 
@@ -154,7 +176,17 @@ class TestEvaluateModel:
         outdir.mkdir()
 
         monkeypatch.setattr(
-            sys, "argv", ["evaluation.py", "--datadir", str(datadir), "--modeldir", str(modeldir), "--out", str(outdir)]
+            sys,
+            "argv",
+            [
+                "evaluation.py",
+                "--datadir",
+                str(datadir),
+                "--modeldir",
+                str(modeldir),
+                "--out",
+                str(outdir),
+            ],
         )
         monkeypatch.chdir(workdir)
 
