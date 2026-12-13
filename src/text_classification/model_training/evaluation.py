@@ -4,6 +4,7 @@ from pathlib import Path
 
 import joblib
 import matplotlib.pyplot as plt
+import mlflow
 import pandas as pd
 import seaborn as sns
 import yaml
@@ -17,8 +18,21 @@ from sklearn.metrics import (
     recall_score,
 )
 
+from text_classification.mlflow_tracking import configure_mlflow
+
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
+
+
+def _log_to_mlflow(metrics: dict, report_path: Path, cm_path: Path) -> None:
+    """Log metrics and artifacts to MLflow, silently skipping on failure."""
+    try:
+        with mlflow.start_run():
+            mlflow.log_metrics(metrics)
+            mlflow.log_artifact(str(report_path), artifact_path="report")
+            mlflow.log_artifact(str(cm_path), artifact_path="plots")
+    except Exception:
+        logger.warning(msg="MLflow tracking failed, continuing without it")
 
 
 def main() -> None:
@@ -31,6 +45,8 @@ def main() -> None:
 
     with open(file="params.yaml", encoding="utf-8") as f:
         params = yaml.safe_load(stream=f)
+
+    configure_mlflow()
 
     # Loading data and model
     X_test = load_npz(file=args.datadir / "X_test.npz")
@@ -102,6 +118,9 @@ def main() -> None:
     logger.info(msg=f"Saved confusion matrix to {cm_path}")
 
     plt.close(fig)
+
+    # Log to MLflow (non-blocking, failures are logged but not raised)
+    _log_to_mlflow(metrics, report_path, cm_path)
 
 
 if __name__ == "__main__":
