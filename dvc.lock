@@ -1,8 +1,7 @@
 schema: '2.0'
 stages:
   prepare:
-    cmd: uv run python src/text_classification/data_processing/process.py 
-      --input data/raw --output data/processed --nltk data/nltk
+    cmd: uv run python src/text_classification/data_processing/process.py
     deps:
     - path: data/nltk
       hash: md5
@@ -19,21 +18,15 @@ stages:
       size: 28924927
     - path: src/text_classification/data_processing/process.py
       hash: md5
-      md5: 504296c229086010f615ea8e0ecb3097
-      size: 6195
-    params:
-      params.yaml:
-        data.nltk_dir: data/nltk
-        data.processed_dir: data/processed
-        data.raw_dir: data/raw
+      md5: e8f1dfbb5764825d9cb7b56e5b715a3b
+      size: 6209
     outs:
     - path: data/processed/ag_news_proc.parquet
       hash: md5
       md5: 9042f4b168736af4beaa8f4cc5b0ff2a
       size: 13826743
   split:
-    cmd: uv run python src/text_classification/data_processing/split.py 
-      --datadir data/processed
+    cmd: uv run python src/text_classification/data_processing/split.py
     deps:
     - path: data/processed/ag_news_proc.parquet
       hash: md5
@@ -41,13 +34,8 @@ stages:
       size: 13826743
     - path: src/text_classification/data_processing/split.py
       hash: md5
-      md5: e498525d38f2df876aaf83d23fc48564
-      size: 1318
-    params:
-      params.yaml:
-        data.processed_dir: data/processed
-        data.test_size: 0.2
-        random_state: 42
+      md5: d547800d186cfcfaf923d627b1800ad8
+      size: 1198
     outs:
     - path: data/processed/test.parquet
       hash: md5
@@ -59,8 +47,7 @@ stages:
       size: 12068488
   featurize:
     cmd: uv run python 
-      src/text_classification/data_processing/feature_extraction.py --datadir 
-      data/processed
+      src/text_classification/data_processing/feature_extraction.py
     deps:
     - path: data/processed/test.parquet
       hash: md5
@@ -72,17 +59,8 @@ stages:
       size: 12068488
     - path: src/text_classification/data_processing/feature_extraction.py
       hash: md5
-      md5: aa145ea616a6a9d720ab8186554ac9ab
-      size: 1181
-    params:
-      params.yaml:
-        data.processed_dir: data/processed
-        features:
-          max_features: 10000
-          ngram_range:
-          - 1
-          - 2
-          sublinear_tf: true
+      md5: 6e5739ec324e516458ab5fdbc686e810
+      size: 1080
     outs:
     - path: data/processed/X_test.npz
       hash: md5
@@ -94,11 +72,10 @@ stages:
       size: 21661869
     - path: data/processed/vectorizer.joblib
       hash: md5
-      md5: d54d5d4c7db84f9da97e560a25e76167
+      md5: 4c2bd986aa2d98a37307917ab34097f0
       size: 383728
   train:
-    cmd: uv run python src/text_classification/model_training/train.py --datadir
-      data/processed --out outputs/report
+    cmd: uv run python src/text_classification/model_training/train.py
     deps:
     - path: data/processed/X_train.npz
       hash: md5
@@ -110,25 +87,15 @@ stages:
       size: 12068488
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: 1de3a80056c8f7ab0c391e9ddb3fceee
-      size: 1332
-    params:
-      params.yaml:
-        data.processed_dir: data/processed
-        model:
-          name: logreg
-          c: 1.0
-          max_iter: 1000
-        output.dir: outputs/report
-        random_state: 42
+      md5: c93e818f2e53e57b1314f5d104db991e
+      size: 2288
     outs:
     - path: outputs/report/logreg.joblib
       hash: md5
-      md5: 364622de496e177db49d0fbdcf75d76c
-      size: 320919
+      md5: 5f934882a96989121193835bbe3829ba
+      size: 320971
   evaluation:
-    cmd: uv run python src/text_classification/model_training/evaluation.py 
-      --datadir data/processed --modeldir outputs/report --out outputs/report
+    cmd: uv run python src/text_classification/model_training/evaluation.py
     deps:
     - path: data/processed/X_test.npz
       hash: md5
@@ -140,17 +107,12 @@ stages:
       size: 3025635
     - path: outputs/report/logreg.joblib
       hash: md5
-      md5: 364622de496e177db49d0fbdcf75d76c
-      size: 320919
+      md5: 5f934882a96989121193835bbe3829ba
+      size: 320971
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
-      md5: ce639d701da0fe14088c80dafb7892f2
-      size: 3592
-    params:
-      params.yaml:
-        data.processed_dir: data/processed
-        model.name: logreg
-        output.dir: outputs/report
+      md5: 9ee4e0ceea01139bebafb358b2f24b64
+      size: 3387
     outs:
     - path: outputs/report/logreg_report.csv
       hash: md5

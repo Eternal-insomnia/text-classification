@@ -1,80 +1,54 @@
 stages:
   prepare:
     cmd: >-
-      uv run python ${workdir}/data_processing/process.py
-      --input ${data.raw_dir}
-      --output ${data.processed_dir}
-      --nltk ${data.nltk_dir}
+      uv run python ${scripts_dir}/data_processing/process.py
     deps:
-    - ${workdir}/data_processing/process.py
-    - ${data.raw_dir}/ag_news_train.csv
-    - ${data.raw_dir}/ag_news_test.csv
-    - ${data.nltk_dir}
+    - ${scripts_dir}/data_processing/process.py
+    - ${raw_dir}/ag_news_train.csv
+    - ${raw_dir}/ag_news_test.csv
+    - ${nltk_dir}
     outs:
-    - ${data.processed_dir}/ag_news_proc.parquet
-    params:
-    - data.raw_dir
-    - data.processed_dir
-    - data.nltk_dir
+    - ${processed_dir}/ag_news_proc.parquet
+
   split:
     cmd: >-
-      uv run python ${workdir}/data_processing/split.py
-      --datadir ${data.processed_dir}
+      uv run python ${scripts_dir}/data_processing/split.py
     deps:
-    - ${workdir}/data_processing/split.py
-    - ${data.processed_dir}/ag_news_proc.parquet
+    - ${scripts_dir}/data_processing/split.py
+    - ${processed_dir}/ag_news_proc.parquet
     outs:
-    - ${data.processed_dir}/train.parquet
-    - ${data.processed_dir}/test.parquet
-    params:
-    - random_state
-    - data.processed_dir
-    - data.test_size
+    - ${processed_dir}/train.parquet
+    - ${processed_dir}/test.parquet
+
   featurize:
     cmd: >-
-      uv run python ${workdir}/data_processing/feature_extraction.py
-      --datadir ${data.processed_dir}
+      uv run python ${scripts_dir}/data_processing/feature_extraction.py
     deps:
-    - ${workdir}/data_processing/feature_extraction.py
-    - ${data.processed_dir}/train.parquet
-    - ${data.processed_dir}/test.parquet
+    - ${scripts_dir}/data_processing/feature_extraction.py
+    - ${processed_dir}/train.parquet
+    - ${processed_dir}/test.parquet
     outs:
-    - ${data.processed_dir}/vectorizer.joblib
-    - ${data.processed_dir}/X_train.npz
-    - ${data.processed_dir}/X_test.npz
-    params:
-    - data.processed_dir
-    - features
+    - ${processed_dir}/vectorizer.joblib
+    - ${processed_dir}/X_train.npz
+    - ${processed_dir}/X_test.npz
+ 
   train:
     cmd: >-
-      uv run python ${workdir}/model_training/train.py
-      --datadir ${data.processed_dir}
-      --out ${output.dir}
+      uv run python ${scripts_dir}/model_training/train.py
     deps:
-    - ${workdir}/model_training/train.py
-    - ${data.processed_dir}/X_train.npz
-    - ${data.processed_dir}/train.parquet
+    - ${scripts_dir}/model_training/train.py
+    - ${processed_dir}/X_train.npz
+    - ${processed_dir}/train.parquet
     outs:
-    - ${output.dir}/${model.name}.joblib
-    params:
-    - random_state
-    - data.processed_dir
-    - model
-    - output.dir
+    - ${output_dir}/${model.name}.joblib
+
   evaluation:
     cmd: >-
-      uv run python ${workdir}/model_training/evaluation.py
-      --datadir ${data.processed_dir}
-      --modeldir ${output.dir}
-      --out ${output.dir}
+      uv run python ${scripts_dir}/model_training/evaluation.py
     deps:
-    - ${workdir}/model_training/evaluation.py
-    - ${data.processed_dir}/X_test.npz
-    - ${data.processed_dir}/test.parquet
-    - ${output.dir}/${model.name}.joblib
+    - ${scripts_dir}/model_training/evaluation.py
+    - ${processed_dir}/X_test.npz
+    - ${processed_dir}/test.parquet
+    - ${output_dir}/${model.name}.joblib
     outs:
-    - ${output.dir}/${model.name}_report.csv
-    params:
-    - data.processed_dir
-    - model.name
-    - output.dir
+    - ${output_dir}/${model.name}_report.csv
