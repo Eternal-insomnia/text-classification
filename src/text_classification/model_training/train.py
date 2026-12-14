@@ -14,8 +14,12 @@ from sklearn.linear_model import LogisticRegression
 load_dotenv()
 
 os.environ["AWS_ACCESS_KEY_ID"] = os.getenv(key="AWS_ACCESS_KEY_ID", default="access key not found")
-os.environ["AWS_SECRET_ACCESS_KEY"] = os.getenv(key="AWS_SECRET_ACCESS_KEY", default="secret key not found")
-os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv(key="RUSTFS_ENDPOINT", default="rustfs endpoint not found")
+os.environ["AWS_SECRET_ACCESS_KEY"] = os.getenv(
+    key="AWS_SECRET_ACCESS_KEY", default="secret key not found"
+)
+os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv(
+    key="RUSTFS_ENDPOINT", default="rustfs endpoint not found"
+)
 
 mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", default="sqlite:///mlflow.db"))
 mlflow.set_experiment(experiment_name="logreg-baseline")
