@@ -1,6 +1,6 @@
 services:
   s3:
-    image: docker.io/rustfs/rustfs:1.0.7 # lock version in the future
+    image: docker.io/rustfs/rustfs:1.0.7
     container_name: s3
     restart: always
     ports:
@@ -11,8 +11,31 @@ services:
     volumes:
       - s3data:/data
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.12.2-full
+    container_name: mlflow
+    restart: always
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - mlflowdb:/mlflow
+    depends_on:
+      - s3
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root s3://mlflow-artifacts/
+
 # existing volume
 volumes:
   s3data:
     external: true
     name: s3data
+
+  mlflowdb:
+    external: true
+    name: mlflowdb
