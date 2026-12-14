@@ -1,4 +1,3 @@
-import argparse
 import logging
 from pathlib import Path
 
@@ -22,20 +21,17 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    # Parsing arguments
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--datadir", required=True, type=Path)
-    parser.add_argument("--modeldir", required=True, type=Path)
-    parser.add_argument("--out", required=True, type=Path)
-    args = parser.parse_args()
-
+    # Parsing parameters
     with open(file="params.yaml", encoding="utf-8") as f:
         params = yaml.safe_load(stream=f)
 
+    data_dir = Path(params["processed_dir"])
+    out_dir = Path(params["output_dir"])
+
     # Loading data and model
-    X_test = load_npz(file=args.datadir / "X_test.npz")
-    y_test = pd.read_parquet(path=args.datadir / "test.parquet")["label"]
-    model = joblib.load(filename=args.modeldir / f"{params['model']['name']}.joblib")
+    X_test = load_npz(file=data_dir / "X_test.npz")
+    y_test = pd.read_parquet(path=data_dir / "test.parquet")["label"]
+    model = joblib.load(filename=out_dir / f"{params['model']['name']}.joblib")
 
     y_pred = model.predict(X=X_test)
 
@@ -71,7 +67,7 @@ def main() -> None:
     # Build classification report
     report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
     report_df = pd.DataFrame(report).transpose()
-    report_path = args.out / f"{params['model']['name']}_report.csv"
+    report_path = out_dir / f"{params['model']['name']}_report.csv"
     report_df[["precision", "recall", "f1-score"]] = report_df[
         ["precision", "recall", "f1-score"]
     ].round(4)
@@ -97,7 +93,7 @@ def main() -> None:
     ax.set_title("Confusion Matrix", fontsize=16)
     plt.tight_layout()
 
-    cm_path = args.out / f"{params['model']['name']}_confusion_matrix.png"
+    cm_path = out_dir / f"{params['model']['name']}_confusion_matrix.png"
     fig.savefig(cm_path, dpi=150)
     logger.info(msg=f"Saved confusion matrix to {cm_path}")
 

@@ -1,10 +1,10 @@
-import argparse
 import logging
 import re
 from pathlib import Path
 
 import nltk
 import pandas as pd
+import yaml
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -176,16 +176,18 @@ def save_data_parquet(df: pd.DataFrame, path: Path = Path("data/processed/tmp.pa
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--input", required=True, type=Path)
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--nltk", required=False, type=Path)
-    args = parser.parse_args()
+    with open(file="params.yaml", encoding="UTF-8") as f:
+        params = yaml.safe_load(stream=f)
 
-    _ensure_nltk_data(nltk_path=args.nltk)
+    # Parsing necessary params
+    raw_dir = Path(params["raw_dir"])
+    processed_dir = Path(params["processed_dir"])
+    nltk_dir = Path(params["nltk_dir"])
 
-    df_test = load_data_csv(args.input / "ag_news_test.csv")
-    df_train = load_data_csv(args.input / "ag_news_train.csv")
+    _ensure_nltk_data(nltk_path=nltk_dir)
+
+    df_test = load_data_csv(file=raw_dir / "ag_news_test.csv")
+    df_train = load_data_csv(file=raw_dir / "ag_news_train.csv")
 
     df_test_preprocessed = preprocess_dataframe(df_test)
     df_train_preprocessed = preprocess_dataframe(df_train)
@@ -193,7 +195,7 @@ def main() -> None:
         [df_train_preprocessed, df_test_preprocessed], axis=0, join="inner", ignore_index=True
     )
 
-    save_data_parquet(df_concat, args.output / "ag_news_proc.parquet")
+    save_data_parquet(df_concat, path=processed_dir / "ag_news_proc.parquet")
 
 
 if __name__ == "__main__":
