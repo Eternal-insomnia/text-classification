@@ -1,17 +1,15 @@
 """Tests for evaluation module."""
 
-import sys
 from pathlib import Path
 
 import matplotlib
-
-matplotlib.use("Agg")
-
 import numpy as np
 import pandas as pd
 import pytest
 from scipy.sparse import csr_matrix, save_npz
 from sklearn.dummy import DummyClassifier
+
+matplotlib.use("Agg")
 
 
 class TestEvaluateModel:
@@ -19,20 +17,20 @@ class TestEvaluateModel:
 
     @pytest.fixture()
     def evaluation_data(self, tmp_path: Path) -> tuple[Path, Path, Path]:
-        """Create minimal test data directory, model directory, and params.yaml."""
-        datadir = tmp_path / "data"
-        modeldir = tmp_path / "models"
-        datadir.mkdir()
-        modeldir.mkdir()
+        """Create minimal test data with params.yaml containing processed_dir and output_dir."""
+        data_dir = tmp_path / "data"
+        out_dir = tmp_path / "out"
+        data_dir.mkdir()
+        out_dir.mkdir()
 
         # Sparse test matrix
         X_test = csr_matrix(np.random.randn(20, 10))
-        npz_path = datadir / "X_test.npz"
+        npz_path = data_dir / "X_test.npz"
         save_npz(npz_path, X_test)
 
         # Labels parquet
         labels = pd.DataFrame({"label": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1] * 2})
-        labels.to_parquet(datadir / "test.parquet")
+        labels.to_parquet(data_dir / "test.parquet")
 
         # Train a simple model and save it
         model = DummyClassifier(strategy="prior", random_state=42)
@@ -40,43 +38,28 @@ class TestEvaluateModel:
 
         import joblib
 
-        joblib.dump(model, modeldir / "logreg.joblib")
+        joblib.dump(model, out_dir / "logreg.joblib")
 
-        # Write params.yaml in tmp_path so evaluation can find it
-        params_content = "model:\n  name: logreg\n"
+        # Write params.yaml with processed_dir and output_dir
+        params_content = "processed_dir: data\noutput_dir: out\nmodel:\n  name: logreg\n"
         (tmp_path / "params.yaml").write_text(params_content, encoding="utf-8")
 
-        return datadir, modeldir, tmp_path
+        return data_dir, out_dir, tmp_path
 
     def test_evaluation_creates_report_and_confusion_matrix(
         self, evaluation_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that evaluation produces report CSV and confusion matrix PNG."""
-        datadir, modeldir, workdir = evaluation_data
-        outdir = workdir / "out"
-        outdir.mkdir()
+        data_dir, out_dir, workdir = evaluation_data
 
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "evaluation.py",
-                "--datadir",
-                str(datadir),
-                "--modeldir",
-                str(modeldir),
-                "--out",
-                str(outdir),
-            ],
-        )
         monkeypatch.chdir(workdir)
 
         from text_classification.model_training.evaluation import main
 
         main()
 
-        report_path = outdir / "logreg_report.csv"
-        cm_path = outdir / "logreg_confusion_matrix.png"
+        report_path = out_dir / "logreg_report.csv"
+        cm_path = out_dir / "logreg_confusion_matrix.png"
 
         assert report_path.exists(), "Classification report CSV not created"
         assert cm_path.exists(), "Confusion matrix PNG not created"
@@ -91,23 +74,8 @@ class TestEvaluateModel:
         self, evaluation_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that evaluation metrics are valid floating point values."""
-        datadir, modeldir, workdir = evaluation_data
-        outdir = workdir / "out"
-        outdir.mkdir()
+        data_dir, out_dir, workdir = evaluation_data
 
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "evaluation.py",
-                "--datadir",
-                str(datadir),
-                "--modeldir",
-                str(modeldir),
-                "--out",
-                str(outdir),
-            ],
-        )
         monkeypatch.chdir(workdir)
 
         # Capture logger output to verify metrics
@@ -138,10 +106,10 @@ class TestEvaluateModel:
     @pytest.fixture()
     def single_class_model_data(self, tmp_path: Path) -> tuple[Path, Path, Path]:
         """Create data where model is trained on one class only."""
-        datadir = tmp_path / "data"
-        modeldir = tmp_path / "models"
-        datadir.mkdir()
-        modeldir.mkdir()
+        data_dir = tmp_path / "data"
+        out_dir = tmp_path / "out"
+        data_dir.mkdir()
+        out_dir.mkdir()
 
         # Training data: only class 0
         X_train = csr_matrix(np.random.randn(10, 10))
@@ -149,10 +117,10 @@ class TestEvaluateModel:
 
         # Test data: both classes 0 and 1
         X_test = csr_matrix(np.random.randn(20, 10))
-        save_npz(datadir / "X_test.npz", X_test)
+        save_npz(data_dir / "X_test.npz", X_test)
 
         labels = pd.DataFrame({"label": [0] * 10 + [1] * 10})
-        labels.to_parquet(datadir / "test.parquet")
+        labels.to_parquet(data_dir / "test.parquet")
 
         # Train model to always predict class 0
         model = DummyClassifier(strategy="constant", constant=0)
@@ -160,34 +128,19 @@ class TestEvaluateModel:
 
         import joblib
 
-        joblib.dump(model, modeldir / "logreg.joblib")
+        joblib.dump(model, out_dir / "logreg.joblib")
 
-        params_content = "model:\n  name: logreg\n"
+        params_content = "processed_dir: data\noutput_dir: out\nmodel:\n  name: logreg\n"
         (tmp_path / "params.yaml").write_text(params_content, encoding="utf-8")
 
-        return datadir, modeldir, tmp_path
+        return data_dir, out_dir, tmp_path
 
     def test_evaluation_with_unseen_classes(
         self, single_class_model_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Test that evaluation handles zero_division gracefully when model never saw a class."""
-        datadir, modeldir, workdir = single_class_model_data
-        outdir = workdir / "out"
-        outdir.mkdir()
+        data_dir, out_dir, workdir = single_class_model_data
 
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "evaluation.py",
-                "--datadir",
-                str(datadir),
-                "--modeldir",
-                str(modeldir),
-                "--out",
-                str(outdir),
-            ],
-        )
         monkeypatch.chdir(workdir)
 
         from text_classification.model_training.evaluation import main
@@ -197,5 +150,5 @@ class TestEvaluateModel:
         # zero_division=0 in evaluation.py must handle this without raising.
         main()
 
-        report_path = outdir / "logreg_report.csv"
+        report_path = out_dir / "logreg_report.csv"
         assert report_path.exists()
