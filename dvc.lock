@@ -110,8 +110,8 @@ stages:
       size: 12068488
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: ec472d5970d4bc05bf3e72f399cead93
-      size: 2377
+      md5: 1de3a80056c8f7ab0c391e9ddb3fceee
+      size: 1332
     params:
       params.yaml:
         data.processed_dir: data/processed
@@ -144,8 +144,8 @@ stages:
       size: 320919
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
-      md5: 72ec045c0f9ed141e8e217fce5686b36
-      size: 4189
+      md5: ce639d701da0fe14088c80dafb7892f2
+      size: 3592
     params:
       params.yaml:
         data.processed_dir: data/processed
