@@ -1,6 +1,6 @@
 services:
   s3:
-    image: docker.io/rustfs/rustfs:latest # lock version in the future
+    image: docker.io/rustfs/rustfs:1.0.7 # lock version in the future
     container_name: s3
     restart: always
     ports:
