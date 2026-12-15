@@ -40,7 +40,7 @@ stages:
     - ${processed_dir}/X_train.npz
     - ${processed_dir}/train.parquet
     outs:
-    - ${output_dir}/${model.name}.joblib
+    - ${output_dir}/run_id.txt
 
   evaluation:
     cmd: >-
