@@ -49,6 +49,7 @@ stages:
     - ${scripts_dir}/model_training/evaluation.py
     - ${processed_dir}/X_test.npz
     - ${processed_dir}/test.parquet
-    - ${output_dir}/${model.name}.joblib
+    - ${output_dir}/run_id.txt
     outs:
     - ${output_dir}/${model.name}_report.csv
+    - ${output_dir}/${model.name}_confusion_matrix.png

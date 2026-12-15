@@ -1,11 +1,14 @@
 import logging
+import os
 from pathlib import Path
 
-import joblib
 import matplotlib.pyplot as plt
+import mlflow
 import pandas as pd
 import seaborn as sns
 import yaml
+from dotenv import load_dotenv
+from mlflow.exceptions import MlflowException
 from scipy.sparse import load_npz
 from sklearn.metrics import (
     accuracy_score,
@@ -20,84 +23,120 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
+def calculate_metrics(y_true, y_pred) -> dict[str, float]:
+    """Calculate classification metrics without side effects."""
+    return {
+        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
+        "precision_macro": round(
+            float(precision_score(y_true, y_pred, average="macro", zero_division=0)), 4
+        ),
+        "recall_macro": round(
+            float(recall_score(y_true, y_pred, average="macro", zero_division=0)), 4
+        ),
+        "f1_macro": round(float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4),
+    }
+
+
+def should_register_model(accuracy: float, threshold: float) -> bool:
+    """Determine whether the model should be registered based on accuracy threshold."""
+    return accuracy >= threshold
+
+
+def generate_report_filename(model_name: str) -> str:
+    """Generate report artifact filename for a given model."""
+    return f"{model_name}_report.csv"
+
+
 def main() -> None:
-    # Parsing parameters
-    with open(file="params.yaml", encoding="utf-8") as f:
-        params = yaml.safe_load(stream=f)
+    load_dotenv()
+    mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
+
+    with open("params.yaml", encoding="utf-8") as f:
+        params = yaml.safe_load(f)
 
     data_dir = Path(params["processed_dir"])
     out_dir = Path(params["output_dir"])
+    model_name = params["model"]["name"]
+    accuracy_threshold = float(params["accuracy_threshold"])
+    registered_model_name = "text-classification-logreg"
 
-    # Loading data and model
-    X_test = load_npz(file=data_dir / "X_test.npz")
-    y_test = pd.read_parquet(path=data_dir / "test.parquet")["label"]
-    model = joblib.load(filename=out_dir / f"{params['model']['name']}.joblib")
+    # MLflow run ID
+    run_id_path = out_dir / "run_id.txt"
+    if not run_id_path.exists():
+        raise FileNotFoundError(
+            f"Run ID file not found at {run_id_path}. Run the 'train' stage first."
+        )
 
-    y_pred = model.predict(X=X_test)
+    run_id = run_id_path.read_text().strip()
+    logger.info(f"Loaded MLflow Run ID: {run_id}")
 
-    # Evaluating model
-    # Calculate metrics
-    metrics = {
-        "accuracy": round(number=float(accuracy_score(y_test, y_pred)), ndigits=4),
-        "precision_macro": round(
-            number=float(precision_score(y_test, y_pred, average="macro", zero_division=0)),
-            ndigits=4,
-        ),
-        "precision_weighted": round(
-            number=float(precision_score(y_test, y_pred, average="weighted", zero_division=0)),
-            ndigits=4,
-        ),
-        "recall_macro": round(
-            number=float(recall_score(y_test, y_pred, average="macro", zero_division=0)), ndigits=4
-        ),
-        "recall_weighted": round(
-            number=float(recall_score(y_test, y_pred, average="weighted", zero_division=0)),
-            ndigits=4,
-        ),
-        "f1_macro": round(
-            number=float(f1_score(y_test, y_pred, average="macro", zero_division=0)), ndigits=4
-        ),
-        "f1_weighted": round(
-            number=float(f1_score(y_test, y_pred, average="weighted", zero_division=0)), ndigits=4
-        ),
-    }
+    # load MLflow model
+    model_uri = f"runs:/{run_id}/model"
+    logger.info(f"Loading model from MLflow: {model_uri}")
+    model = mlflow.sklearn.load_model(model_uri)
 
-    logger.info(msg=f"Results for {params['model']['name']}:{'\n'}{metrics}")
+    X_test = load_npz(data_dir / "X_test.npz")
+    y_test = pd.read_parquet(data_dir / "test.parquet")["label"].to_numpy()
+    y_pred = model.predict(X_test)
 
-    # Build classification report
-    report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
-    report_df = pd.DataFrame(report).transpose()
-    report_path = out_dir / f"{params['model']['name']}_report.csv"
-    report_df[["precision", "recall", "f1-score"]] = report_df[
-        ["precision", "recall", "f1-score"]
-    ].round(4)
-    report_df[["precision", "recall", "f1-score"]].to_csv(report_path)
+    # calc metrics
+    metrics = calculate_metrics(y_test, y_pred)
+    logger.info(f"Results for {model_name}:\n{metrics}")
 
-    logger.info(msg=f"Saved classification report to {report_path}")
+    # log metrics and artifacts
+    with mlflow.start_run(run_id=run_id):
+        mlflow.log_metrics(metrics)
 
-    # Build confusion matrix
-    cm = confusion_matrix(y_test, y_pred)
+        report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
+        report_df = pd.DataFrame(report).transpose()
+        report_path = out_dir / generate_report_filename(model_name)
+        report_df[["precision", "recall", "f1-score"]] = report_df[
+            ["precision", "recall", "f1-score"]
+        ].round(4)
+        report_df.to_csv(report_path)
+        mlflow.log_artifact(str(report_path))
 
-    fig, ax = plt.subplots(figsize=(8, 6))
-    sns.heatmap(
-        data=cm,
-        annot=True,
-        fmt="d",
-        cmap="Blues",
-        xticklabels=range(cm.shape[1]),
-        yticklabels=range(cm.shape[0]),
-        ax=ax,
-    )
-    ax.set_xlabel("Predicted", fontsize=14)
-    ax.set_ylabel("True", fontsize=14)
-    ax.set_title("Confusion Matrix", fontsize=16)
-    plt.tight_layout()
+        cm = confusion_matrix(y_test, y_pred)
+        fig, ax = plt.subplots(figsize=(8, 6))
+        sns.heatmap(data=cm, annot=True, fmt="d", cmap="Blues", ax=ax)
+        ax.set_xlabel("Predicted")
+        ax.set_ylabel("True")
+        ax.set_title("Confusion Matrix")
+        plt.tight_layout()
 
-    cm_path = out_dir / f"{params['model']['name']}_confusion_matrix.png"
-    fig.savefig(cm_path, dpi=150)
-    logger.info(msg=f"Saved confusion matrix to {cm_path}")
+        cm_path = out_dir / f"{model_name}_confusion_matrix.png"
+        fig.savefig(cm_path, dpi=150)
+        mlflow.log_artifact(str(cm_path))
+        plt.close(fig)
 
-    plt.close(fig)
+        # model registry
+        if should_register_model(metrics["accuracy"], accuracy_threshold):
+            logger.info(
+                f"Accuracy {metrics['accuracy']} >= {accuracy_threshold}. Attempting to register model..."
+            )
+            client = mlflow.tracking.MlflowClient()
+
+            try:
+                model_version = mlflow.register_model(
+                    model_uri=model_uri, name=registered_model_name
+                )
+                logger.info(f"Successfully registered model version {model_version.version}")
+
+                # alias champion for new model
+                client.set_registered_model_alias(
+                    name=registered_model_name, alias="champion", version=model_version.version
+                )
+                logger.info(
+                    f"Successfully assigned alias 'champion' to version {model_version.version}"
+                )
+
+            except MlflowException as e:
+                logger.error(f"MLflow registration failed: {e}")
+                raise RuntimeError("Pipeline failed due to MLflow registration error.") from e
+        else:
+            logger.warning(
+                f"Accuracy {metrics['accuracy']} < {accuracy_threshold}. Model NOT registered."
+            )
 
 
 if __name__ == "__main__":

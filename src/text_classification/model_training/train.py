@@ -10,23 +10,45 @@ from dotenv import load_dotenv
 from scipy.sparse import load_npz
 from sklearn.linear_model import LogisticRegression
 
-load_dotenv()
-
-os.environ["AWS_ACCESS_KEY_ID"] = os.getenv(key="AWS_ACCESS_KEY_ID", default="access key not found")
-os.environ["AWS_SECRET_ACCESS_KEY"] = os.getenv(
-    key="AWS_SECRET_ACCESS_KEY", default="secret key not found"
-)
-os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv(
-    key="RUSTFS_ENDPOINT", default="rustfs endpoint not found"
-)
-
-mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", default="sqlite:///mlflow.db"))
-
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(name=__name__)
 
 
+def build_model_params(params: dict) -> dict:
+    """Extract model hyperparameters from the params dict."""
+    return {
+        "C": params["model"]["c"],
+        "solver": params["model"]["solver"],
+        "max_iter": params["model"]["max_iter"],
+        "random_state": params["random_state"],
+    }
+
+
+def create_model(model_params: dict):
+    """Create a LogisticRegression model with given parameters."""
+    return LogisticRegression(**model_params)
+
+
+def get_experiment_name(model_name: str) -> str:
+    """Generate experiment name from model name."""
+    return f"{model_name}-baseline"
+
+
 def main() -> None:
+    load_dotenv()
+
+    os.environ["AWS_ACCESS_KEY_ID"] = os.getenv(
+        key="AWS_ACCESS_KEY_ID", default="access key not found"
+    )
+    os.environ["AWS_SECRET_ACCESS_KEY"] = os.getenv(
+        key="AWS_SECRET_ACCESS_KEY", default="secret key not found"
+    )
+    os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv(
+        key="RUSTFS_ENDPOINT", default="rustfs endpoint not found"
+    )
+
+    mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", default="sqlite:///mlflow.db"))
+
     with open(file="params.yaml", encoding="utf-8") as f:
         params = yaml.safe_load(stream=f)
 
@@ -37,21 +59,15 @@ def main() -> None:
     X_train = load_npz(file=data_dir / "X_train.npz")
     y_train = pd.read_parquet(path=data_dir / "train.parquet")["label"].to_numpy()
 
-    model_params = {
-        "C": params["model"]["c"],
-        "solver": params["model"]["solver"],
-        "max_iter": params["model"]["max_iter"],
-        "random_state": params["random_state"],
-    }
-
-    model = LogisticRegression(**model_params)
+    model_params = build_model_params(params)
+    model = create_model(model_params)
     model_name = params["model"]["name"]
 
     logger.info(msg="Trainig LogReg model...")
     logger.info(msg=f"MLflow Tracking URI: {mlflow.get_tracking_uri()}")
 
     with mlflow.start_run(run_name=f"{model_name}_train") as run:
-        experiment_name = "logreg-baseline"
+        experiment_name = get_experiment_name(model_name)
         mlflow.set_experiment(experiment_name=experiment_name)
 
         run_id = run.info.run_id
