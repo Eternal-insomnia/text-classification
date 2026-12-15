@@ -31,6 +31,7 @@ def simple_logreg() -> LogisticRegression:
     return model
 
 
+# TODO: исправить тест, чтобы тот не сохранял свои результаты в mlflow
 class TestTrainModel:
     """Tests for the train_model dispatcher."""
 

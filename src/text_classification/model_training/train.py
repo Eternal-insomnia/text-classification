@@ -22,7 +22,8 @@ os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv(
 )
 
 mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", default="sqlite:///mlflow.db"))
-mlflow.set_experiment(experiment_name="logreg-baseline")
+experiment_name = "logreg-baseline"
+mlflow.set_experiment(experiment_name=experiment_name)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(name=__name__)
@@ -31,9 +32,9 @@ logger = logging.getLogger(name=__name__)
 def train_model(model: LogisticRegression, X, y, out_dir: Path) -> None:
     logger.info(msg="Trainig LogReg model...")
 
-    mlflow.sklearn.autolog()
+    mlflow.sklearn.autolog(log_datasets=False, log_models=True)
     logger.info(msg=f"MLflow Tracking URI: {mlflow.get_tracking_uri()}")
-    logger.info(msg=f"Active Experiment: {mlflow.get_experiment_by_name('my-first-experiment')}")
+    logger.info(msg=f"Active Experiment: {mlflow.get_experiment_by_name(name=experiment_name)}")
 
     start_time = time.time()
 
