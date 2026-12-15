@@ -1,7 +1,7 @@
 services:
-  s3:
+  rustfs:
     image: docker.io/rustfs/rustfs:1.0.7
-    container_name: s3
+    container_name: rustfs
     restart: always
     ports:
       - "9000:9000"  # S3 API
@@ -10,6 +10,30 @@ services:
       - .env
     volumes:
       - s3data:/data
+
+  create-buckets:
+    image: docker.io/amazon/aws-cli:2.44.0
+    container_name: create-buckets
+    depends_on:
+      - rustfs
+    env_file:
+      - .env
+    environment:
+      - AWS_DEFAULT_REGION=us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Ожидание готовности RustFS..."
+        until aws --endpoint-url http://rustfs:9000 s3 ls > /dev/null 2>&1; do
+          echo "RustFS пока не отвечает, повторная попытка через 2 секунды..."
+          sleep 2
+        done
+        echo "RustFS готов! Создаем бакеты..."
+        
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://test-bucket || echo "Бакет test-bucket уже существует или ошибка создания"
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://mlflow-artifacts || echo "Бакет mlflow-artifacts уже существует или ошибка создания"
+        
+        echo "Инициализация бакетов завершена."
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.12.2-full
@@ -22,13 +46,14 @@ services:
     volumes:
       - mlflowdb:/mlflow
     depends_on:
-      - s3
+      create-buckets:
+        condition: service_completed_successfully
     command: >
       mlflow server
-      --host 0.0.0.0
-      --port 5000
+      --host 0.0.0.0 --port 5000 --workers 1
       --backend-store-uri sqlite:////mlflow/mlflow.db
       --default-artifact-root s3://mlflow-artifacts/
+      --allowed-hosts "*"
 
 # existing volume
 volumes:
