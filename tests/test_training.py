@@ -8,7 +8,7 @@ from scipy.sparse import csr_matrix
 from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
 
-from text_classification.model_training.models import LogReg
+from text_classification.model_training.train import train_model
 
 
 @pytest.fixture()
@@ -27,10 +27,11 @@ def synthetic_data() -> tuple[csr_matrix, np.ndarray]:
 
 @pytest.fixture()
 def simple_logreg() -> LogisticRegression:
-    model = LogReg.define_logreg(c=1.0, max_iter=1000, random_state=42)
+    model = LogisticRegression(C=1.0, max_iter=1000, solver="lbfgs", random_state=42)
     return model
 
 
+# TODO: исправить тест, чтобы тот не сохранял свои результаты в mlflow
 class TestTrainModel:
     """Tests for the train_model dispatcher."""
 
@@ -39,7 +40,7 @@ class TestTrainModel:
     ) -> None:
         """Test saving of trained weights"""
         X_train, y_train = synthetic_data
-        LogReg.train_model(X_train, y_train, simple_logreg, model_dir=tmp_path)
+        train_model(model=simple_logreg, X=X_train, y=y_train, out_dir=tmp_path)
         model_path = tmp_path / "logreg.joblib"
 
         assert model_path.exists()

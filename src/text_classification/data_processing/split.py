@@ -1,4 +1,3 @@
-import argparse
 from pathlib import Path
 
 import pandas as pd
@@ -30,20 +29,17 @@ def split_dataset(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--datadir", required=True, type=Path)
-    args = parser.parse_args()
-
     with open(file="params.yaml", encoding="utf-8") as f:
         params = yaml.safe_load(stream=f)
 
-    df = pd.read_parquet(args.datadir / "ag_news_proc.parquet")
+    data_dir = Path(params["processed_dir"])
+    df = pd.read_parquet(path=data_dir / "ag_news_proc.parquet")
 
     split_dataset(
         df=df,
-        test_size=params["data"]["test_size"],
+        test_size=params["test_size"],
         random_state=params["random_state"],
-        datadir=args.datadir,
+        datadir=data_dir,
     )
 
 

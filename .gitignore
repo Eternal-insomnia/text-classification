@@ -230,3 +230,6 @@ __marimo__/
 
 # Program outputs
 outputs/
+
+# MLflow
+mlflow.db

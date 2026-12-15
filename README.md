@@ -13,9 +13,10 @@ uv run python src/text_classification/__init__.py
 ```
 Before starting the S3-compatible storage (RustFS) check `.env.example` file. It contains the necessary variables to run RustFS. Fill the `.env` file. 
 
-To start S3-compatible storage use:
+To start S3-compatible storage and MLflow use:
 ```bash
 docker volume create s3data
+docker volume create mlflowdb
 docker compose up -d
 ```
 Before using the dvc you **must** launch `gen_cred_file.py` to create local credentials for DVC access to S3:
@@ -56,3 +57,6 @@ flowchart TD
     node7-->node8
     node8-->node4
 ```
+
+# MLflow
+Right now mlflow uses autolog for scikit-learn Logistic Regression model. 
