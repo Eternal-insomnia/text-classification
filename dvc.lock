@@ -87,12 +87,12 @@ stages:
       size: 12068488
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: c93e818f2e53e57b1314f5d104db991e
-      size: 2288
+      md5: 326d493ca0dc6b138f36949c4c93dcac
+      size: 2373
     outs:
     - path: outputs/report/logreg.joblib
       hash: md5
-      md5: 5f934882a96989121193835bbe3829ba
+      md5: 9a3a046679dab648bc7e8139c315e5b2
       size: 320971
   evaluation:
     cmd: uv run python src/text_classification/model_training/evaluation.py
@@ -107,7 +107,7 @@ stages:
       size: 3025635
     - path: outputs/report/logreg.joblib
       hash: md5
-      md5: 5f934882a96989121193835bbe3829ba
+      md5: 9a3a046679dab648bc7e8139c315e5b2
       size: 320971
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
