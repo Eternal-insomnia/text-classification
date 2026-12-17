@@ -62,10 +62,10 @@ def main() -> None:
     logger.info(msg="Training LogReg model...")
     logger.info(msg=f"MLflow Tracking URI: {mlflow.get_tracking_uri()}")
 
-    with mlflow.start_run(run_name=f"{model_name}_train") as run:
-        experiment_name = get_experiment_name(model_name)
-        mlflow.set_experiment(experiment_name=experiment_name)
+    experiment_name = get_experiment_name(model_name)
+    mlflow.set_experiment(experiment_name=experiment_name)
 
+    with mlflow.start_run(run_name=f"{model_name}_train") as run:
         run_id = run.info.run_id
         logger.info(msg=f"MLflow run ID: {run_id}")
 
