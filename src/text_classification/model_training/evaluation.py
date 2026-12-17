@@ -26,14 +26,16 @@ logger = logging.getLogger(__name__)
 def calculate_metrics(y_true, y_pred) -> dict[str, float]:
     """Calculate classification metrics without side effects."""
     return {
-        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
-        "precision_macro": round(
+        "test_accuracy_score": round(float(accuracy_score(y_true, y_pred)), 4),
+        "test_precision_macro": round(
             float(precision_score(y_true, y_pred, average="macro", zero_division=0)), 4
         ),
-        "recall_macro": round(
+        "test_recall_macro": round(
             float(recall_score(y_true, y_pred, average="macro", zero_division=0)), 4
         ),
-        "f1_macro": round(float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4),
+        "test_f1_macro": round(
+            float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4
+        ),
     }
 
 
@@ -49,6 +51,11 @@ def generate_report_filename(model_name: str) -> str:
 
 def main() -> None:
     load_dotenv()
+
+    os.environ["AWS_ACCESS_KEY_ID"] = os.getenv("AWS_ACCESS_KEY_ID", "access key not found")
+    os.environ["AWS_SECRET_ACCESS_KEY"] = os.getenv("AWS_SECRET_ACCESS_KEY", "secret key not found")
+    os.environ["MLFLOW_S3_ENDPOINT_URL"] = os.getenv("RUSTFS_ENDPOINT", "rustfs endpoint not found")
+
     mlflow.set_tracking_uri(uri=os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
 
     with open("params.yaml", encoding="utf-8") as f:
@@ -58,7 +65,7 @@ def main() -> None:
     out_dir = Path(params["output_dir"])
     model_name = params["model"]["name"]
     accuracy_threshold = float(params["accuracy_threshold"])
-    registered_model_name = "text-classification-logreg"
+    registered_model_name = f"text-classification-{model_name}"
 
     # MLflow run ID
     run_id_path = out_dir / "run_id.txt"
@@ -110,9 +117,10 @@ def main() -> None:
         plt.close(fig)
 
         # model registry
-        if should_register_model(metrics["accuracy"], accuracy_threshold):
+        new_accuracy = metrics["test_accuracy_score"]
+        if should_register_model(new_accuracy, accuracy_threshold):
             logger.info(
-                f"Accuracy {metrics['accuracy']} >= {accuracy_threshold}. Attempting to register model..."
+                f"Accuracy {new_accuracy} >= {accuracy_threshold}. Attempting to register model..."
             )
             client = mlflow.tracking.MlflowClient()
 
@@ -122,21 +130,47 @@ def main() -> None:
                 )
                 logger.info(f"Successfully registered model version {model_version.version}")
 
-                # alias champion for new model
-                client.set_registered_model_alias(
-                    name=registered_model_name, alias="champion", version=model_version.version
-                )
-                logger.info(
-                    f"Successfully assigned alias 'champion' to version {model_version.version}"
-                )
+                # Проверяем текущего чемпиона
+                champion_accuracy = -1.0
+                try:
+                    current_champion = client.get_model_version_by_alias(
+                        name=registered_model_name, alias="champion"
+                    )
+                    if current_champion.run_id:
+                        champion_run = client.get_run(current_champion.run_id)
+                        champion_accuracy = champion_run.data.metrics.get(
+                            "test_accuracy_score", -1.0
+                        )
+                    else:
+                        logger.warning(
+                            "Current champion has no run_id. Defaulting champion accuracy to -1.0."
+                        )
+                except MlflowException as e:
+                    logger.info(
+                        f"No current champion found or error fetching it: {e}. "
+                        "Defaulting champion accuracy to -1.0."
+                    )
+
+                # Назначаем алиас champion только если новая модель строго превосходит текущую
+                if new_accuracy > champion_accuracy:
+                    client.set_registered_model_alias(
+                        name=registered_model_name, alias="champion", version=model_version.version
+                    )
+                    logger.info(
+                        f"Successfully assigned alias 'champion' to version {model_version.version} "
+                        f"(new accuracy {new_accuracy} > champion accuracy {champion_accuracy})"
+                    )
+                else:
+                    logger.info(
+                        f"Model version {model_version.version} accuracy ({new_accuracy}) does not exceed "
+                        f"current champion accuracy ({champion_accuracy}). Champion alias remains unchanged."
+                    )
 
             except MlflowException as e:
                 logger.error(f"MLflow registration failed: {e}")
                 raise RuntimeError("Pipeline failed due to MLflow registration error.") from e
         else:
-            logger.warning(
-                f"Accuracy {metrics['accuracy']} < {accuracy_threshold}. Model NOT registered."
-            )
+            logger.warning(f"Accuracy {new_accuracy} < {accuracy_threshold}. Model NOT registered.")
 
 
 if __name__ == "__main__":
