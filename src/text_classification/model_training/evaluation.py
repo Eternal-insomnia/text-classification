@@ -146,6 +146,7 @@ def main() -> None:
                 logger.info(f"Successfully registered model version {new_version}")
 
                 # 1. Всегда назначаем алиас challenger новой прошедшей порог модели
+                client.delete_registered_model_alias(name=registered_model_name, alias="challenger")
                 client.set_registered_model_alias(
                     name=registered_model_name, alias="challenger", version=new_version
                 )
@@ -162,6 +163,9 @@ def main() -> None:
                         logger.warning(
                             "Current champion has no run_id. Promoting new model to champion by default."
                         )
+                        client.delete_registered_model_alias(
+                            name=registered_model_name, alias="challenger"
+                        )
                         client.set_registered_model_alias(
                             name=registered_model_name, alias="champion", version=new_version
                         )
@@ -174,6 +178,12 @@ def main() -> None:
                         )
 
                         if metrics["test_accuracy_score"] > champion_acc:
+                            client.delete_registered_model_alias(
+                                name=registered_model_name, alias="challenger"
+                            )
+                            client.delete_registered_model_alias(
+                                name=registered_model_name, alias="champion"
+                            )
                             client.set_registered_model_alias(
                                 name=registered_model_name, alias="champion", version=new_version
                             )

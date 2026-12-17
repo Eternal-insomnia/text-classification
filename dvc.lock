@@ -111,8 +111,8 @@ stages:
       size: 32
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
-      md5: 0ac959cd8db0dfce19f04dcd263c2170
-      size: 9108
+      md5: f8a641793ab8d9d02846fb4b0712692b
+      size: 9730
     outs:
     - path: outputs/report/test_confusion_matrix.png
       hash: md5
