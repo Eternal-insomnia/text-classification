@@ -1,154 +1,128 @@
-"""Tests for evaluation module."""
-
-from pathlib import Path
-
-import matplotlib
 import numpy as np
-import pandas as pd
-import pytest
-from scipy.sparse import csr_matrix, save_npz
-from sklearn.dummy import DummyClassifier
 
-matplotlib.use("Agg")
+from text_classification.model_training.evaluation import (
+    calculate_metrics,
+    should_register_model,
+)
 
 
-class TestEvaluateModel:
-    """Tests for the evaluation pipeline."""
+class TestCalculateMetrics:
+    """Tests for calculate_metrics — чистая функция, никаких внешних зависимостей."""
 
-    @pytest.fixture()
-    def evaluation_data(self, tmp_path: Path) -> tuple[Path, Path, Path]:
-        """Create minimal test data with params.yaml containing processed_dir and output_dir."""
-        data_dir = tmp_path / "data"
-        out_dir = tmp_path / "out"
-        data_dir.mkdir()
-        out_dir.mkdir()
+    def test_perfect_predictions(self):
+        """Все предсказания верны → test_accuracy_score=1.0, precision/recall/f1=1.0."""
+        y_true = np.array([0, 1, 0, 1, 0, 1, 0, 1, 0, 1])
+        y_pred = np.array([0, 1, 0, 1, 0, 1, 0, 1, 0, 1])
 
-        # Sparse test matrix
-        X_test = csr_matrix(np.random.randn(20, 10))
-        npz_path = data_dir / "X_test.npz"
-        save_npz(npz_path, X_test)
+        metrics = calculate_metrics(y_true, y_pred)
 
-        # Labels parquet
-        labels = pd.DataFrame({"label": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1] * 2})
-        labels.to_parquet(data_dir / "test.parquet")
+        assert metrics["test_accuracy_score"] == 1.0
+        assert metrics["test_precision_macro"] == 1.0
+        assert metrics["test_recall_macro"] == 1.0
+        assert metrics["test_f1_macro"] == 1.0
 
-        # Train a simple model and save it
-        model = DummyClassifier(strategy="prior", random_state=42)
-        model.fit(X_test.toarray()[:10], labels["label"].values[:10])
+    def test_random_predictions(self):
+        """Частично верные предсказания → метрики < 1.0."""
+        y_true = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1])
+        y_pred = np.array([0, 1, 0, 1, 0, 1, 0, 1, 1, 1])
 
-        import joblib
+        metrics = calculate_metrics(y_true, y_pred)
 
-        joblib.dump(model, out_dir / "logreg.joblib")
+        # test_accuracy_score: 7/10 = 0.7
+        assert metrics["test_accuracy_score"] == 0.7
+        # precision/recall/f1 должны быть в диапазоне (0, 1)
+        assert 0 < metrics["test_precision_macro"] < 1.0
+        assert 0 < metrics["test_recall_macro"] < 1.0
+        assert 0 < metrics["test_f1_macro"] < 1.0
 
-        # Write params.yaml with processed_dir and output_dir
-        params_content = "processed_dir: data\noutput_dir: out\nmodel:\n  name: logreg\n"
-        (tmp_path / "params.yaml").write_text(params_content, encoding="utf-8")
+    def test_all_wrong_predictions(self):
+        """Все предсказания неверны → test_accuracy_score=0.0."""
+        y_true = np.array([0, 0, 0, 0, 0])
+        y_pred = np.array([1, 1, 1, 1, 1])
 
-        return data_dir, out_dir, tmp_path
+        metrics = calculate_metrics(y_true, y_pred)
 
-    def test_evaluation_creates_report_and_confusion_matrix(
-        self, evaluation_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that evaluation produces report CSV and confusion matrix PNG."""
-        data_dir, out_dir, workdir = evaluation_data
+        assert metrics["test_accuracy_score"] == 0.0
+        assert metrics["test_precision_macro"] == 0.0
+        assert metrics["test_recall_macro"] == 0.0
+        assert metrics["test_f1_macro"] == 0.0
 
-        monkeypatch.chdir(workdir)
+    def test_multiclass(self):
+        """Многоклассовая классификация (3 класса)."""
+        y_true = np.array([0, 1, 2, 0, 1, 2])
+        y_pred = np.array([0, 1, 2, 1, 2, 0])
 
-        from text_classification.model_training.evaluation import main
+        metrics = calculate_metrics(y_true, y_pred)
 
-        main()
+        assert isinstance(metrics["test_accuracy_score"], float)
+        assert 0 <= metrics["test_accuracy_score"] <= 1.0
+        assert "test_precision_macro" in metrics
+        assert "test_recall_macro" in metrics
+        assert "test_f1_macro" in metrics
 
-        report_path = out_dir / "logreg_report.csv"
-        cm_path = out_dir / "logreg_confusion_matrix.png"
+    def test_metrics_rounded_to_4_decimals(self):
+        """Метрики округляются до 4 знаков после запятой."""
+        rng = np.random.RandomState(42)
+        y_true = rng.randint(0, 2, size=100)
+        y_pred = rng.randint(0, 2, size=100)
 
-        assert report_path.exists(), "Classification report CSV not created"
-        assert cm_path.exists(), "Confusion matrix PNG not created"
+        metrics = calculate_metrics(y_true, y_pred)
 
-        # Verify report has expected columns
-        report_df = pd.read_csv(report_path, index_col=0)
-        assert "precision" in report_df.columns
-        assert "recall" in report_df.columns
-        assert "f1-score" in report_df.columns
+        for key, value in metrics.items():
+            # Проверяем, что значение имеет не более 4 знаков после запятой
+            assert round(value, 4) == value
 
-    def test_evaluation_metrics_are_reasonable(
-        self, evaluation_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that evaluation metrics are valid floating point values."""
-        data_dir, out_dir, workdir = evaluation_data
+    def test_single_class_predictions(self):
+        """Все предсказания одного класса при разных истинных метках."""
+        y_true = np.array([0, 1, 0, 1, 0])
+        y_pred = np.array([0, 0, 0, 0, 0])
 
-        monkeypatch.chdir(workdir)
+        metrics = calculate_metrics(y_true, y_pred)
 
-        # Capture logger output to verify metrics
-        import io
-        import logging
+        assert metrics["test_accuracy_score"] == 0.6  # 3 из 5 верны
+        assert metrics["test_f1_macro"] >= 0.0  # не должно быть NaN/inf
 
-        log_capture = io.StringIO()
-        handler = logging.StreamHandler(log_capture)
-        handler.setLevel(logging.INFO)
+    def test_returns_dict_with_expected_keys(self):
+        """Функция возвращает словарь с ровно 4 ключами."""
+        y_true = np.array([0, 1])
+        y_pred = np.array([1, 0])
 
-        from text_classification.model_training import evaluation as eval_module
+        metrics = calculate_metrics(y_true, y_pred)
 
-        eval_module.logger.setLevel(logging.INFO)
-        eval_module.logger.addHandler(handler)
-        eval_module.logger.propagate = False
+        expected_keys = {
+            "test_accuracy_score",
+            "test_precision_macro",
+            "test_recall_macro",
+            "test_f1_macro",
+        }
+        assert set(metrics.keys()) == expected_keys
 
-        try:
-            eval_module.main()
-        finally:
-            eval_module.logger.removeHandler(handler)
-            eval_module.logger.propagate = True
 
-        log_output = log_capture.getvalue()
-        assert "accuracy" in log_output
-        assert "precision_macro" in log_output
-        assert "f1_macro" in log_output
+class TestShouldRegisterModel:
+    """Tests for should_register_model — проверка логики порога."""
 
-    @pytest.fixture()
-    def single_class_model_data(self, tmp_path: Path) -> tuple[Path, Path, Path]:
-        """Create data where model is trained on one class only."""
-        data_dir = tmp_path / "data"
-        out_dir = tmp_path / "out"
-        data_dir.mkdir()
-        out_dir.mkdir()
+    def test_accuracy_equals_threshold(self):
+        """test_accuracy_score == threshold → True."""
+        assert should_register_model(0.85, 0.85) is True
 
-        # Training data: only class 0
-        X_train = csr_matrix(np.random.randn(10, 10))
-        y_train = np.array([0] * 10)
+    def test_accuracy_above_threshold(self):
+        """test_accuracy_score > threshold → True."""
+        assert should_register_model(0.90, 0.85) is True
 
-        # Test data: both classes 0 and 1
-        X_test = csr_matrix(np.random.randn(20, 10))
-        save_npz(data_dir / "X_test.npz", X_test)
+    def test_accuracy_below_threshold(self):
+        """test_accuracy_score < threshold → False."""
+        assert should_register_model(0.80, 0.85) is False
 
-        labels = pd.DataFrame({"label": [0] * 10 + [1] * 10})
-        labels.to_parquet(data_dir / "test.parquet")
+    def test_zero_threshold(self):
+        """Любая неотрицательная test_accuracy_score при threshold=0 → True."""
+        assert should_register_model(0.0, 0.0) is True
+        assert should_register_model(1.0, 0.0) is True
 
-        # Train model to always predict class 0
-        model = DummyClassifier(strategy="constant", constant=0)
-        model.fit(X_train.toarray(), y_train)
+    def test_high_threshold(self):
+        """Очень высокий порог → False."""
+        assert should_register_model(0.99, 1.0) is False
 
-        import joblib
-
-        joblib.dump(model, out_dir / "logreg.joblib")
-
-        params_content = "processed_dir: data\noutput_dir: out\nmodel:\n  name: logreg\n"
-        (tmp_path / "params.yaml").write_text(params_content, encoding="utf-8")
-
-        return data_dir, out_dir, tmp_path
-
-    def test_evaluation_with_unseen_classes(
-        self, single_class_model_data: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Test that evaluation handles zero_division gracefully when model never saw a class."""
-        data_dir, out_dir, workdir = single_class_model_data
-
-        monkeypatch.chdir(workdir)
-
-        from text_classification.model_training.evaluation import main
-
-        # Model trained only on class 0, but test data has both 0 and 1.
-        # Model will predict only class 0, so class 1 gets zero_division.
-        # zero_division=0 in evaluation.py must handle this without raising.
-        main()
-
-        report_path = out_dir / "logreg_report.csv"
-        assert report_path.exists()
+    def test_edge_case_low_accuracy(self):
+        """Низкая test_accuracy_score, низкий порог."""
+        assert should_register_model(0.10, 0.05) is True
+        assert should_register_model(0.10, 0.15) is False
