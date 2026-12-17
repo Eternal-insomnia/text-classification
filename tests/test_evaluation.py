@@ -2,7 +2,6 @@ import numpy as np
 
 from text_classification.model_training.evaluation import (
     calculate_metrics,
-    generate_report_filename,
     should_register_model,
 )
 
@@ -127,19 +126,3 @@ class TestShouldRegisterModel:
         """Низкая test_accuracy_score, низкий порог."""
         assert should_register_model(0.10, 0.05) is True
         assert should_register_model(0.10, 0.15) is False
-
-
-class TestGenerateReportFilename:
-    """Tests for generate_report_filename."""
-
-    def test_default_model_name(self):
-        assert generate_report_filename("logreg") == "logreg_report.csv"
-
-    def test_model_name_with_underscore(self):
-        assert generate_report_filename("bert_base") == "bert_base_report.csv"
-
-    def test_model_name_with_dashes(self):
-        assert generate_report_filename("xlnet-large") == "xlnet-large_report.csv"
-
-    def test_extension_is_csv(self):
-        assert generate_report_filename("any_model").endswith(".csv")

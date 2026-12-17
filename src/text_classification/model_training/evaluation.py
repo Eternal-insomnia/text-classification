@@ -4,6 +4,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import mlflow
+import numpy as np
+import onnxruntime as rt
 import pandas as pd
 import seaborn as sns
 import yaml
@@ -44,11 +46,6 @@ def should_register_model(accuracy: float, threshold: float) -> bool:
     return accuracy >= threshold
 
 
-def generate_report_filename(model_name: str) -> str:
-    """Generate report artifact filename for a given model."""
-    return f"{model_name}_report.csv"
-
-
 def main() -> None:
     load_dotenv()
 
@@ -77,14 +74,32 @@ def main() -> None:
     run_id = run_id_path.read_text().strip()
     logger.info(f"Loaded MLflow Run ID: {run_id}")
 
-    # load MLflow model
-    model_uri = f"runs:/{run_id}/model"
-    logger.info(f"Loading model from MLflow: {model_uri}")
-    model = mlflow.sklearn.load_model(model_uri)
+    # load onnx MLflow model
+    model_uri = f"runs:/{run_id}/{model_name}"
+    logger.info(f"Loading ONNX model from MLflow: {model_uri}")
+
+    # Скачиваем артефакт модели локально
+    local_model_path = mlflow.artifacts.download_artifacts(artifact_uri=model_uri)
+    # mlflow.onnx.log_model всегда сохраняет файл внутри директории артефакта как "model.onnx"
+    onnx_file_path = os.path.join(local_model_path, "model.onnx")
+
+    # Инициализируем сессию ONNX Runtime
+    sess = rt.InferenceSession(onnx_file_path)
+    input_name = sess.get_inputs()[0].name
+    # Для LogisticRegression первый выходной тензор содержит предсказанный класс
+    output_name = sess.get_outputs()[0].name
 
     X_test = load_npz(data_dir / "X_test.npz")
     y_test = pd.read_parquet(data_dir / "test.parquet")["label"].to_numpy()
-    y_pred = model.predict(X_test)
+
+    # ONNX модель ожидает плотный массив (dense) с типом float32
+    X_test_dense = X_test.toarray().astype(np.float32)
+
+    # Получаем предсказания
+    raw_pred = sess.run([output_name], {input_name: X_test_dense})[0]
+    # Явно приводим к numpy.ndarray, чтобы удовлетворить type checker (ty/pyright/mypy)
+    pred_onnx = np.asarray(raw_pred)
+    y_pred = pred_onnx.flatten().astype(y_test.dtype)
 
     # calc metrics
     metrics = calculate_metrics(y_test, y_pred)
@@ -96,7 +111,7 @@ def main() -> None:
 
         report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
         report_df = pd.DataFrame(report).transpose()
-        report_path = out_dir / generate_report_filename(model_name)
+        report_path = out_dir / "test_report.csv"
         report_df[["precision", "recall", "f1-score"]] = report_df[
             ["precision", "recall", "f1-score"]
         ].round(4)
@@ -111,16 +126,15 @@ def main() -> None:
         ax.set_title("Confusion Matrix")
         plt.tight_layout()
 
-        cm_path = out_dir / f"{model_name}_confusion_matrix.png"
+        cm_path = out_dir / "test_confusion_matrix.png"
         fig.savefig(cm_path, dpi=150)
         mlflow.log_artifact(str(cm_path))
         plt.close(fig)
 
-        # model registry
-        new_accuracy = metrics["test_accuracy_score"]
-        if should_register_model(new_accuracy, accuracy_threshold):
+        # model registry logic
+        if should_register_model(metrics["test_accuracy_score"], accuracy_threshold):
             logger.info(
-                f"Accuracy {new_accuracy} >= {accuracy_threshold}. Attempting to register model..."
+                f"Accuracy {metrics['test_accuracy_score']} >= {accuracy_threshold}. Attempting to register model..."
             )
             client = mlflow.tracking.MlflowClient()
 
@@ -128,49 +142,66 @@ def main() -> None:
                 model_version = mlflow.register_model(
                     model_uri=model_uri, name=registered_model_name
                 )
-                logger.info(f"Successfully registered model version {model_version.version}")
+                new_version = model_version.version
+                logger.info(f"Successfully registered model version {new_version}")
 
-                # Проверяем текущего чемпиона
-                champion_accuracy = -1.0
+                # 1. Всегда назначаем алиас challenger новой прошедшей порог модели
+                client.set_registered_model_alias(
+                    name=registered_model_name, alias="challenger", version=new_version
+                )
+                logger.info(f"Assigned alias 'challenger' to version {new_version}")
+
+                # 2. Проверяем текущего champion
                 try:
-                    current_champion = client.get_model_version_by_alias(
+                    champion_version = client.get_model_version_by_alias(
                         name=registered_model_name, alias="champion"
                     )
-                    if current_champion.run_id:
-                        champion_run = client.get_run(current_champion.run_id)
-                        champion_accuracy = champion_run.data.metrics.get(
-                            "test_accuracy_score", -1.0
+                    champion_run_id = champion_version.run_id
+
+                    if champion_run_id is None:
+                        logger.warning(
+                            "Current champion has no run_id. Promoting new model to champion by default."
+                        )
+                        client.set_registered_model_alias(
+                            name=registered_model_name, alias="champion", version=new_version
                         )
                     else:
-                        logger.warning(
-                            "Current champion has no run_id. Defaulting champion accuracy to -1.0."
-                        )
-                except MlflowException as e:
-                    logger.info(
-                        f"No current champion found or error fetching it: {e}. "
-                        "Defaulting champion accuracy to -1.0."
-                    )
+                        champion_metrics = client.get_run(champion_run_id).data.metrics
+                        champion_acc = float(champion_metrics.get("test_accuracy_score", 0.0))
 
-                # Назначаем алиас champion только если новая модель строго превосходит текущую
-                if new_accuracy > champion_accuracy:
+                        logger.info(
+                            f"Current champion is version {champion_version.version} with accuracy {champion_acc}"
+                        )
+
+                        if metrics["test_accuracy_score"] > champion_acc:
+                            client.set_registered_model_alias(
+                                name=registered_model_name, alias="champion", version=new_version
+                            )
+                            logger.info(
+                                f"New model accuracy ({metrics['test_accuracy_score']}) > champion accuracy ({champion_acc}). "
+                                f"Assigned alias 'champion' to version {new_version}."
+                            )
+                        else:
+                            logger.info(
+                                f"New model accuracy ({metrics['test_accuracy_score']}) <= champion accuracy ({champion_acc}). "
+                                f"Model remains as 'challenger'."
+                            )
+                except MlflowException:
+                    # Если алиас champion ещё не существует (это первая успешная модель), назначаем его
                     client.set_registered_model_alias(
-                        name=registered_model_name, alias="champion", version=model_version.version
+                        name=registered_model_name, alias="champion", version=new_version
                     )
                     logger.info(
-                        f"Successfully assigned alias 'champion' to version {model_version.version} "
-                        f"(new accuracy {new_accuracy} > champion accuracy {champion_accuracy})"
-                    )
-                else:
-                    logger.info(
-                        f"Model version {model_version.version} accuracy ({new_accuracy}) does not exceed "
-                        f"current champion accuracy ({champion_accuracy}). Champion alias remains unchanged."
+                        f"No existing champion found. Assigned alias 'champion' to version {new_version}"
                     )
 
             except MlflowException as e:
                 logger.error(f"MLflow registration failed: {e}")
                 raise RuntimeError("Pipeline failed due to MLflow registration error.") from e
         else:
-            logger.warning(f"Accuracy {new_accuracy} < {accuracy_threshold}. Model NOT registered.")
+            logger.warning(
+                f"Accuracy {metrics['test_accuracy_score']} < {accuracy_threshold}. Model NOT registered."
+            )
 
 
 if __name__ == "__main__":

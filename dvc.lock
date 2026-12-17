@@ -87,12 +87,12 @@ stages:
       size: 12068488
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: aee6e0150412e769bfe6eb090c9e1374
-      size: 2910
+      md5: 1ee147b2f3caead005ece8bc4eaeca9f
+      size: 3882
     outs:
     - path: outputs/report/run_id.txt
       hash: md5
-      md5: 90a4795b271a820678007952b3014f9c
+      md5: 2e35d0ff0a976e297de21d1bdf26e14c
       size: 32
   evaluation:
     cmd: uv run python src/text_classification/model_training/evaluation.py
@@ -107,18 +107,18 @@ stages:
       size: 3025635
     - path: outputs/report/run_id.txt
       hash: md5
-      md5: 90a4795b271a820678007952b3014f9c
+      md5: 2e35d0ff0a976e297de21d1bdf26e14c
       size: 32
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
-      md5: 47cbfb970317931ffb2798b7eeaa8508
-      size: 7096
+      md5: 0ac959cd8db0dfce19f04dcd263c2170
+      size: 9108
     outs:
-    - path: outputs/report/logreg_confusion_matrix.png
+    - path: outputs/report/test_confusion_matrix.png
       hash: md5
       md5: dfe96368d1b5bb76c90b524cfd1e0625
       size: 37601
-    - path: outputs/report/logreg_report.csv
+    - path: outputs/report/test_report.csv
       hash: md5
       md5: cabafbe9d69a2c112cd19db4c55719c0
       size: 292

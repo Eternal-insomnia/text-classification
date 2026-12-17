@@ -51,5 +51,5 @@ stages:
     - ${processed_dir}/test.parquet
     - ${output_dir}/run_id.txt
     outs:
-    - ${output_dir}/${model.name}_report.csv
-    - ${output_dir}/${model.name}_confusion_matrix.png
+    - ${output_dir}/test_report.csv
+    - ${output_dir}/test_confusion_matrix.png
