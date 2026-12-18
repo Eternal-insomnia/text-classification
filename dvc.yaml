@@ -34,11 +34,19 @@ stages:
  
   train:
     cmd: >-
-      uv run python ${scripts_dir}/model_training/train.py
+      docker run --rm
+      --env-file .env
+      -v ./.dvc:/app/.dvc
+      -v ./.dvc-aws-credentials:/app/.dvc-aws-credentials:ro
+      -v ./data:/app/data
+      -v ./outputs:/app/outputs
+      -v ./params.yaml:/app/params.yaml:ro
+      ml-train-image
     deps:
     - ${scripts_dir}/model_training/train.py
     - ${processed_dir}/X_train.npz
     - ${processed_dir}/train.parquet
+    - params.yaml
     outs:
     - ${output_dir}/run_id.txt
 

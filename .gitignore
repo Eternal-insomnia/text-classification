@@ -228,8 +228,5 @@ __marimo__/
 # VSCode
 .vscode/
 
-# Program outputs
-outputs/
-
 # MLflow
 mlflow.db
