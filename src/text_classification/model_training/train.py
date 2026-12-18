@@ -74,8 +74,6 @@ def main() -> None:
         (out_dir / "run_id.txt").write_text(run_id)
         logger.info(f"Saved run_id to {out_dir / 'run_id.txt'}")
 
-        # Отключаем автосохранение sklearn-модели, так как будем сохранять ONNX
-        # mlflow.sklearn.autolog(log_datasets=False, log_models=False)
         mlflow.log_params(model_params)
 
         start_time = time.time()
@@ -84,15 +82,8 @@ def main() -> None:
         logger.info(f"Train time {train_time:.2f}s")
 
         logger.info("Converting model to ONNX format...")
-        # Определяем тип входных данных. ONNX будет ожидать плотный (dense) массив float32.
         initial_type = [("float_input", FloatTensorType([None, X_train.shape[1]]))]
         onnx_model = convert_sklearn(model, initial_types=initial_type, target_opset=12)
-
-        # Сохраняем ONNX модель локально как артефакт этапа
-        onnx_path = out_dir / f"{model_name}.onnx"
-        with open(onnx_path, "wb") as f:
-            f.write(onnx_model.SerializeToString())
-        logger.info(f"Saved ONNX model locally to {onnx_path}")
 
         mlflow.onnx.log_model(onnx_model, name=model_name)
         logger.info("Model successfully trained and logged to MLflow as ONNX.")
