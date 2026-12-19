@@ -1,0 +1,9 @@
+# Этот файл генерируется автоматически через scripts/generate-configmap.sh
+# Не редактируйте вручную — изменения будут потеряны.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ml-training-params
+data:
+  params.yaml: |
+    # Содержимое params.yaml будет здесь

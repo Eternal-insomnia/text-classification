@@ -230,3 +230,7 @@ __marimo__/
 
 # MLflow
 mlflow.db
+
+# K8s
+k8s/base/secret.yaml
+k8s/base/configmap.yaml

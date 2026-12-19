@@ -1,0 +1,16 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ml-train-job
+spec:
+  template:
+    spec:
+      containers:
+      - name: train-container
+        # Перезаписываем образ, добавляя тег
+        image: ghcr.io/eternal-insomnia/text-classification-train:latest
+        # В dev мы всегда хотим тянуть свежий образ, даже если он закэширован
+        imagePullPolicy: Always 
+        resources:
+          limits:
+            memory: "4Gi" # В dev можно дать меньше ресурсов
