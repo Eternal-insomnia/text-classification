@@ -23,14 +23,14 @@ stages:
     outs:
     - path: data/processed/ag_news_proc.parquet
       hash: md5
-      md5: 9042f4b168736af4beaa8f4cc5b0ff2a
+      md5: 3aafb935771c22a8442b65812f73ccb6
       size: 13826743
   split:
     cmd: uv run python src/text_classification/data_processing/split.py
     deps:
     - path: data/processed/ag_news_proc.parquet
       hash: md5
-      md5: 9042f4b168736af4beaa8f4cc5b0ff2a
+      md5: 3aafb935771c22a8442b65812f73ccb6
       size: 13826743
     - path: src/text_classification/data_processing/split.py
       hash: md5
@@ -39,11 +39,11 @@ stages:
     outs:
     - path: data/processed/test.parquet
       hash: md5
-      md5: 463ab0654914645a422ac218d2eb7e68
+      md5: d744d2d0112275bb1a3c438fa9165576
       size: 3025635
     - path: data/processed/train.parquet
       hash: md5
-      md5: a3c38d3ce99a541c4e990724adce1198
+      md5: 1b0f56c58bed0e3460ba51a8b3873108
       size: 12068488
   featurize:
     cmd: uv run python 
@@ -51,11 +51,11 @@ stages:
     deps:
     - path: data/processed/test.parquet
       hash: md5
-      md5: 463ab0654914645a422ac218d2eb7e68
+      md5: d744d2d0112275bb1a3c438fa9165576
       size: 3025635
     - path: data/processed/train.parquet
       hash: md5
-      md5: a3c38d3ce99a541c4e990724adce1198
+      md5: 1b0f56c58bed0e3460ba51a8b3873108
       size: 12068488
     - path: src/text_classification/data_processing/feature_extraction.py
       hash: md5
@@ -72,8 +72,8 @@ stages:
       size: 21661869
     - path: data/processed/vectorizer.joblib
       hash: md5
-      md5: 4c2bd986aa2d98a37307917ab34097f0
-      size: 383728
+      md5: 1e391a929acb66f935a74f1e636830cd
+      size: 383729
   train:
     cmd: docker run --rm --env-file .env -v ./.dvc:/app/.dvc -v 
       ./.dvc-aws-credentials:/app/.dvc-aws-credentials:ro -v ./data:/app/data -v
@@ -85,7 +85,7 @@ stages:
       size: 21661869
     - path: data/processed/train.parquet
       hash: md5
-      md5: a3c38d3ce99a541c4e990724adce1198
+      md5: 1b0f56c58bed0e3460ba51a8b3873108
       size: 12068488
     - path: params.yaml
       hash: md5
@@ -93,12 +93,12 @@ stages:
       size: 369
     - path: src/text_classification/model_training/train.py
       hash: md5
-      md5: 7845e0fa8f17be2b6ff3b467150318d6
-      size: 4526
+      md5: d4879a2af2ea00b7a0923364da5693db
+      size: 3303
     outs:
     - path: outputs/report/run_id.txt
       hash: md5
-      md5: 39c776edf1b0755375b50cfb5273e35b
+      md5: 107aa994990099bd49eb352721f1115c
       size: 32
   evaluation:
     cmd: uv run python src/text_classification/model_training/evaluation.py
@@ -109,11 +109,11 @@ stages:
       size: 5320845
     - path: data/processed/test.parquet
       hash: md5
-      md5: 463ab0654914645a422ac218d2eb7e68
+      md5: d744d2d0112275bb1a3c438fa9165576
       size: 3025635
     - path: outputs/report/run_id.txt
       hash: md5
-      md5: 39c776edf1b0755375b50cfb5273e35b
+      md5: 107aa994990099bd49eb352721f1115c
       size: 32
     - path: src/text_classification/model_training/evaluation.py
       hash: md5
