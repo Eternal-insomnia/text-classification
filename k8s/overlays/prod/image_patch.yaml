@@ -1,0 +1,15 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ml-train-job
+spec:
+  template:
+    spec:
+      containers:
+      - name: train-container
+        image: ghcr.io/USERNAME/text-classification-train:0.1.0
+        imagePullPolicy: IfNotPresent
+        resources:
+          limits:
+            memory: "8Gi" # В проде даём больше памяти для стабильности
+            cpu: "4"

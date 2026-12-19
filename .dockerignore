@@ -1,0 +1,33 @@
+# Переменные окружения и секреты
+.env
+.env.local
+.env.example
+.dvc-aws-credentials
+
+# Виртуальные окружения и кэш зависимостей
+.venv
+venv
+env
+__pycache__
+*.pyc
+*.pyo
+.ruff_cache
+.mypy_cache
+.pytest_cache
+.ruff_cache
+
+# DVC: кэш и сырые данные
+.dvc/cache
+data/
+
+# MLflow и результаты работы
+mlflow.db
+mlruns/
+outputs/
+
+# Системные и IDE файлы
+.git/
+.vscode/
+.idea/
+.DS_Store
+.gigacode_vsc

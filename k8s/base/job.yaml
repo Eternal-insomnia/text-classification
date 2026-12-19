@@ -1,0 +1,38 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ml-train-job
+  labels:
+    app: ml-training
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      # Ссылка на секрет для скачивания образа из приватного GHCR
+      imagePullSecrets:
+      - name: ghcr-secret 
+      containers:
+      - name: train-container
+        # Имя образа без тега! Тег мы подставим в оверлеях.
+        image: ghcr.io/USERNAME/text-classification-train
+        imagePullPolicy: IfNotPresent
+        command: ["/entrypoint-k8s.sh"]
+        envFrom:
+        - secretRef:
+            name: ml-training-secrets
+        volumeMounts:
+        - name: params-volume
+          mountPath: /app/params.yaml
+          subPath: params.yaml
+          readOnly: true
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+      volumes:
+      - name: params-volume
+        configMap:
+          name: ml-training-params
